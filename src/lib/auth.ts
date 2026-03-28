@@ -55,6 +55,7 @@ if (!authSecret) {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   adapter: PrismaAdapter(db) as never,
   session: { strategy: "jwt" },
   secret: authSecret,
@@ -72,27 +73,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return token;
       }
 
-      if (token.id) {
-        const currentUser = await db.user.findUnique({
-          where: { id: token.id as string },
-          select: {
-            id: true,
-            role: true,
-            permissions: true,
-            isActive: true,
-          },
-        });
-
-        if (!currentUser || !currentUser.isActive) {
-          return {};
-        }
-
-        const normalizedPermissions = normalizeEmployeePermissions(currentUser.permissions);
-        token.id = currentUser.id;
-        token.role = currentUser.role;
-        token.permissions = normalizedPermissions;
-        token.moduleAccess = normalizedPermissions.moduleAccess;
-      }
+      // We cannot query the database here because this runs in the Edge runtime
+      // during Next.js Middleware execution. Prisma will crash on Vercel Edge.
       return token;
     },
     async session({ session, token }) {
